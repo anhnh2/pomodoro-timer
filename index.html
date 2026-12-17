@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer — Công cụ Học tập &amp; Công tác Chuyên môn</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-card: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #475569;
+      --border-color: #cbd5e1;
+      --accent-primary: #1d4ed8;
+      --accent-primary-hover: #1e40af;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --break-primary: #047857;
+      --break-primary-hover: #065f46;
+      --break-soft: #ecfdf5;
+      --break-border: #6ee7b7;
+      --danger-primary: #b91c1c;
+      --danger-soft: #fef2f2;
+      --danger-border: #fca5a5;
+      --warning-primary: #b45309;
+      --warning-soft: #fffbeb;
+      --focus-ring: #1d4ed8;
+      --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Giao diện đổi sắc thái theo pha */
+    body[data-phase="break"] {
+      --accent-primary: var(--break-primary);
+      --accent-primary-hover: var(--break-primary-hover);
+      --accent-soft: var(--break-soft);
+      --accent-border: var(--break-border);
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      z-index: 1000;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    header.app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 18px 20px;
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .app-subtitle {
+      margin: 4px 0 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+      border: 1px solid var(--accent-border);
+    }
+
+    main.container {
+      max-width: 1080px;
+      width: 100%;
+      margin: 22px auto;
+      padding: 0 16px;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      main.container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card + .card {
+      margin-top: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 14px 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Khu vực mặt đồng hồ */
+    .timer-panel {
+      background: var(--accent-soft);
+      border: 2px solid var(--accent-border);
+      border-radius: var(--radius-lg);
+      padding: 22px 18px;
+      text-align: center;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .timer-panel.is-invalid {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .phase-badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+      background: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    .timer-panel.is-invalid .phase-badge {
+      background: var(--danger-primary);
+    }
+
+    .state-badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .current-task-banner {
+      margin: 8px auto 4px auto;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      max-width: 92%;
+      word-break: break-word;
+    }
+
+    .clock-display {
+      font-size: clamp(3.2rem, 9vw, 4.75rem);
+      font-weight: 800;
+      line-height: 1.1;
+      margin: 12px 0;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
+    .timer-panel.is-invalid .clock-display {
+      color: var(--danger-primary);
+    }
+
+    .cycle-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      font-weight: 500;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-primary);
+      border-radius: 999px;
+      transition: width 0.08s linear, background-color 0.25s ease;
+    }
+
+    /* Nút bấm chuẩn trợ năng */
+    button {
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 9px 15px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+
+    .btn-warning {
+      background: var(--warning-soft);
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      background: #fef3c7;
+      border-color: #f59e0b;
+    }
+
+    .btn-danger-outline {
+      background: #ffffff;
+      border-color: var(--danger-border);
+      color: var(--danger-primary);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: var(--danger-primary);
+    }
+
+    .btn-trial {
+      background: #eef2ff;
+      border-color: #818cf8;
+      color: #3730a3;
+    }
+
+    .btn-trial:hover:not(:disabled) {
+      background: #e0e7ff;
+      border-color: #6366f1;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 11px;
+      font-size: 0.85rem;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    @media (min-width: 500px) {
+      .controls-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .presets-block {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .block-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0 0 10px 0;
+    }
+
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .presets-row button {
+      flex: 1 1 auto;
+    }
+
+    .options-row {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--text-main);
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .shortcut-hint {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    /* Biểu mẫu cấu hình */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .field-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    select {
+      font-family: inherit;
+      font-size: 0.95rem;
+      min-height: 42px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text-main);
+      width: 100%;
+    }
+
+    input.input-error,
+    select.input-error {
+      border-color: var(--danger-primary);
+      background-color: var(--danger-soft);
+    }
+
+    .form-actions {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .form-actions button {
+      flex: 1 1 auto;
+    }
+
+    /* Hộp thông báo lỗi & trạng thái */
+    .alert-box {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      border: 1px solid transparent;
+    }
+
+    .alert-error {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger-primary);
+    }
+
+    .alert-info {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .alert-error ul {
+      margin: 6px 0 0 0;
+      padding-left: 20px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Bảng tóm tắt kết quả tính kế hoạch phiên */
+    .summary-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .summary-box.is-cleared {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-item {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      text-align: center;
+    }
+
+    .metric-label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-note {
+      margin: 8px 0 0 0;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .summary-box.is-cleared .summary-note {
+      color: var(--danger-primary);
+      font-weight: 600;
+    }
+
+    /* Danh sách đầu việc */
+    .task-add-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .task-add-row input {
+      flex: 1;
+    }
+
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      background: #f8fafc;
+    }
+
+    .task-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-item-left input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .task-text {
+      font-size: 0.92rem;
+      word-break: break-word;
+    }
+
+    .task-text.is-done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .empty-note {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin: 6px 0;
+      font-style: italic;
+    }
+
+    /* Nhật ký chuyển pha */
+    .log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 190px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      background: #f8fafc;
+    }
+
+    .log-list li {
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      border-bottom: 1px solid #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-list li:last-child {
+      border-bottom: none;
+    }
+
+    /* Quản lý dữ liệu cục bộ */
+    .storage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    footer.app-footer {
+      background: var(--bg-card);
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+      padding: 16px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body data-phase="focus">
+  <a class="skip-link" href="#mainContent">Chuyển đến nội dung chính</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1 class="app-title">Pomodoro Timer</h1>
+        <p class="app-subtitle">Công cụ quản lý chu kỳ tập trung và nghỉ ngơi phục vụ học tập, công tác chuyên môn</p>
+      </div>
+      <div id="activeModeBadge" class="mode-pill" aria-live="polite">Chế độ chuẩn: 25 phút / 5 phút</div>
+    </div>
+  </header>
+
+  <main id="mainContent" class="container">
+    <!-- CỘT TRÁI: ĐỒNG HỒ & NHẬT KÝ PHIÊN -->
+    <section aria-labelledby="timerHeading">
+      <div class="card">
+        <h2 id="timerHeading" class="section-title">Đồng hồ đếm ngược</h2>
+
+        <div id="timerPanel" class="timer-panel">
+          <div class="status-row">
+            <span id="phaseBadge" class="phase-badge" aria-live="polite">Pha: TẬP TRUNG</span>
+            <span id="runStateBadge" class="state-badge" aria-live="polite">Sẵn sàng</span>
+          </div>
+
+          <p id="currentTaskDisplay" class="current-task-banner">Nhiệm vụ: Chưa đặt tên nhiệm vụ cụ thể</p>
+
+          <div id="clockDisplay" class="clock-display" role="timer" aria-live="off" aria-label="Thời gian còn lại">25:00</div>
+
+          <div class="cycle-meta">
+            <span id="cycleDisplay">Chu kỳ hiện tại: 1 / 4</span>
+            <span id="completedDisplay">Phiên tập trung hoàn thành: 0</span>
+          </div>
+
+          <div
+            id="progressBar"
+            class="progress-track"
+            role="progressbar"
+            aria-label="Tiến độ pha hiện tại"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="controls-grid" role="group" aria-label="Điều khiển đồng hồ">
+          <button type="button" id="startBtn" class="btn-primary">Bắt đầu (Start)</button>
+          <button type="button" id="pauseBtn" class="btn-warning" disabled>Tạm dừng (Pause)</button>
+          <button type="button" id="resetBtn">Đặt lại (Reset)</button>
+          <button type="button" id="skipPhaseBtn">Chuyển pha kế</button>
+        </div>
+
+        <div class="presets-block">
+          <p class="block-label">Chọn nhanh chế độ thời gian:</p>
+          <div class="presets-row">
+            <button type="button" id="preset25Btn">Chuẩn 25 / 5 phút</button>
+            <button type="button" id="preset50Btn">Chuyên sâu 50 / 10 phút</button>
+            <button type="button" id="presetTrialBtn" class="btn-trial">Chế độ thử (3 giây / 2 giây)</button>
+          </div>
+
+          <div class="options-row">
+            <label class="checkbox-label" for="autoContinueToggle">
+              <input type="checkbox" id="autoContinueToggle" checked>
+              <span>Tự động chạy tiếp khi chuyển pha</span>
+            </label>
+            <label class="checkbox-label" for="soundToggle">
+              <input type="checkbox" id="soundToggle" checked>
+              <span>Âm báo nhẹ khi hết pha</span>
+            </label>
+          </div>
+
+          <div class="shortcut-hint">
+            Phím tắt nhanh (khi con trỏ không ở trong ô nhập): <kbd>Space</kbd> Bắt đầu / Tạm dừng &bull; <kbd>R</kbd> Đặt lại &bull; <kbd>T</kbd> Bật chế độ thử 3s/2s.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Nhật ký chuyển pha trực tiếp</span>
+          <button type="button" id="clearLogBtn" class="btn-sm">Xóa nhật ký</button>
+        </div>
+        <ul id="phaseLogList" class="log-list" aria-live="polite" aria-label="Nhật ký hoạt động phiên"></ul>
+      </div>
+    </section>
+
+    <!-- CỘT PHẢI: CẤU HÌNH, KẾ HOẠCH, ĐẦU VIỆC & LƯU TRỮ -->
+    <section aria-labelledby="configHeading">
+      <div class="card">
+        <h2 id="configHeading" class="section-title">Thiết lập thời gian &amp; Kế hoạch phiên</h2>
+
+        <form id="configForm" novalidate>
+          <div class="form-grid">
+            <div class="field-group field-full">
+              <label for="sessionTopicInput">Nội dung học tập / công tác chuyên môn</label>
+              <input
+                type="text"
+                id="sessionTopicInput"
+                maxlength="140"
+                placeholder="Ví dụ: Ôn tập chuyên đề thống kê / Rà soát báo cáo tuần"
+              >
+              <span class="field-hint">Tùy chọn, tối đa 120 ký tự.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="unitSelect">Đơn vị thời gian</label>
+              <select id="unitSelect">
+                <option value="minutes">Phút (Học tập &amp; làm việc)</option>
+                <option value="seconds">Giây (Kiểm thử nhanh)</option>
+              </select>
+              <span class="field-hint">Chọn Giây khi cần kiểm thử chuyển pha nhanh.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="cyclesInput">Số chu kỳ mục tiêu</label>
+              <input type="text" id="cyclesInput" inputmode="numeric" value="4" autocomplete="off">
+              <span class="field-hint">Số nguyên từ 1 đến 20 chu kỳ.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="focusDurationInput" id="focusDurationLabel">Thời gian tập trung (phút)</label>
+              <input type="text" id="focusDurationInput" inputmode="numeric" value="25" autocomplete="off">
+              <span id="focusHint" class="field-hint">Số nguyên từ 1 đến 180 phút.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="breakDurationInput" id="breakDurationLabel">Thời gian nghỉ (phút)</label>
+              <input type="text" id="breakDurationInput" inputmode="numeric" value="5" autocomplete="off">
+              <span id="breakHint" class="field-hint">Số nguyên từ 1 đến 60 phút.</span>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="applyConfigBtn" class="btn-primary">Áp dụng cấu hình</button>
+            <button type="button" id="sampleDataBtn">Dữ liệu mẫu</button>
+            <button type="button" id="resetFormBtn">Làm lại</button>
+          </div>
+        </form>
+
+        <div id="configErrorBox" class="alert-box alert-error hidden" role="alert" aria-live="assertive"></div>
+        <div id="configInfoBox" class="alert-box alert-info hidden" role="status" aria-live="polite"></div>
+
+        <div id="planSummaryBox" class="summary-box" aria-live="polite">
+          <p class="block-label" style="margin-bottom:4px;">Kết quả tính thời lượng kế hoạch phiên:</p>
+          <div class="summary-grid">
+            <div class="metric-item">
+              <span class="metric-label">Tổng tập trung</span>
+              <span id="sumFocusValue" class="metric-value">100 phút</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Tổng nghỉ ngơi</span>
+              <span id="sumBreakValue" class="metric-value">20 phút</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Tổng toàn phiên</span>
+              <span id="sumTotalValue" class="metric-value">120 phút</span>
+            </div>
+          </div>
+          <p id="planSummaryNote" class="summary-note">Tính cho 4 chu kỳ khép kín (mỗi chu kỳ gồm 1 pha tập trung + 1 pha nghỉ).</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Danh sách đầu việc trong phiên</h2>
+        <form id="taskForm" novalidate>
+          <div class="task-add-row">
+            <label for="newTaskInput" class="skip-link">Tên đầu việc mới</label>
+            <input
+              type="text"
+              id="newTaskInput"
+              placeholder="Nhập đầu việc cần hoàn thành (tối đa 120 ký tự)..."
+              autocomplete="off"
+            >
+            <button type="submit" id="addTaskBtn">Thêm việc</button>
+          </div>
+        </form>
+        <div id="taskErrorBox" class="alert-box alert-error hidden" role="alert"></div>
+        <ul id="taskList" class="task-list" aria-label="Danh sách đầu việc"></ul>
+        <p id="emptyTaskNote" class="empty-note">Chưa có đầu việc nào. Bạn có thể thêm việc mới hoặc bấm "Dữ liệu mẫu".</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Dữ liệu lưu cục bộ trên trình duyệt</h2>
+        <div class="storage-bar">
+          <div>
+            <div id="storageStatusText">Trạng thái lưu trữ: Đang kiểm tra...</div>
+            <div id="storageKeyText" style="font-size:0.78rem; margin-top:2px; word-break:break-all;"></div>
+          </div>
+          <button type="button" id="clearStorageBtn" class="btn-danger-outline btn-sm">Xóa dữ liệu ứng dụng</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    Ứng dụng minh họa phục vụ học tập.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. QUẢN LÝ LƯU TRỮ CỤC BỘ AN TOÀN (KHÓA RIÊNG THEO TÊN APP & ĐƯỜNG DẪN)
+         ===================================================================== */
+      var APP_SLUG = 'pomodoro_timer_chung_v1';
+      var rawPathname = (window.location && window.location.pathname) ? window.location.pathname : '/local';
+      var normalizedPath = rawPathname.replace(/[^a-zA-Z0-9/_.-]/g, '_');
+      var STORAGE_KEY = APP_SLUG + '::' + normalizedPath;
+
+      var memoryStore = null;
+      var isLocalStorageAvailable = false;
+
+      function probeLocalStorage() {
+        try {
+          var s = window.localStorage;
+          if (!s) {
+            isLocalStorageAvailable = false;
+            return false;
+          }
+          var probeKey = STORAGE_KEY + '::__probe__';
+          s.setItem(probeKey, 'ok');
+          s.removeItem(probeKey);
+          isLocalStorageAvailable = true;
+          return true;
+        } catch (err) {
+          isLocalStorageAvailable = false;
+          return false;
+        }
+      }
+
+      function readStoredData() {
+        if (probeLocalStorage()) {
+          try {
+            var raw = window.localStorage.getItem(STORAGE_KEY);
+            if (!raw) return null;
+            var parsed = JSON.parse(raw);
+            return (parsed && typeof parsed === 'object') ? parsed : null;
+          } catch (err) {
+            return null;
+          }
+        }
+        return memoryStore;
+      }
+
+      function writeStoredData(payload) {
+        memoryStore = payload;
+        if (probeLocalStorage()) {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            return true;
+          } catch (err) {
+            isLocalStorageAvailable = false;
+            return false;
+          }
+        }
+        return false;
+      }
+
+      function removeStoredDataOnlyForApp() {
+        memoryStore = null;
+        if (probeLocalStorage()) {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+            return true;
+          } catch (err) {
+            isLocalStorageAvailable = false;
+            return false;
+          }
+        }
+        return false;
+      }
+
+      /* =====================================================================
+         2. ÂM BÁO NHẸ BẰNG WEB AUDIO API THUẦN (KHÔNG TÀI NGUYÊN NGOÀI)
+         ===================================================================== */
+      var audioCtx = null;
+      function playGentleTone(isBreakPhase) {
+        if (!soundToggleEl.checked) return;
+        try {
+          var AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextCtor) return;
+          if (!audioCtx) {
+            audioCtx = new AudioContextCtor();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isBreakPhase ? 660 : 880, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.28);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime);
+          osc.stop(audioCtx.currentTime + 0.3);
+        } catch (err) {
+          /* Bỏ qua an toàn nếu trình duyệt chặn phát âm thanh tự động */
+        }
+      }
+
+      /* =====================================================================
+         3. THAM CHIẾU PHẦN TỬ DOM
+         ===================================================================== */
+      var bodyEl = document.body;
+      var activeModeBadgeEl = document.getElementById('activeModeBadge');
+      var timerPanelEl = document.getElementById('timerPanel');
+      var phaseBadgeEl = document.getElementById('phaseBadge');
+      var runStateBadgeEl = document.getElementById('runStateBadge');
+      var currentTaskDisplayEl = document.getElementById('currentTaskDisplay');
+      var clockDisplayEl = document.getElementById('clockDisplay');
+      var cycleDisplayEl = document.getElementById('cycleDisplay');
+      var completedDisplayEl = document.getElementById('completedDisplay');
+      var progressBarEl = document.getElementById('progressBar');
+      var progressFillEl = document.getElementById('progressFill');
+
+      var startBtnEl = document.getElementById('startBtn');
+      var pauseBtnEl = document.getElementById('pauseBtn');
+      var resetBtnEl = document.getElementById('resetBtn');
+      var skipPhaseBtnEl = document.getElementById('skipPhaseBtn');
+
+      var preset25BtnEl = document.getElementById('preset25Btn');
+      var preset50BtnEl = document.getElementById('preset50Btn');
+      var presetTrialBtnEl = document.getElementById('presetTrialBtn');
+      var autoContinueToggleEl = document.getElementById('autoContinueToggle');
+      var soundToggleEl = document.getElementById('soundToggle');
+
+      var phaseLogListEl = document.getElementById('phaseLogList');
+      var clearLogBtnEl = document.getElementById('clearLogBtn');
+
+      var configFormEl = document.getElementById('configForm');
+      var sessionTopicInputEl = document.getElementById('sessionTopicInput');
+      var unitSelectEl = document.getElementById('unitSelect');
+      var cyclesInputEl = document.getElementById('cyclesInput');
+      var focusDurationInputEl = document.getElementById('focusDurationInput');
+      var breakDurationInputEl = document.getElementById('breakDurationInput');
+      var focusDurationLabelEl = document.getElementById('focusDurationLabel');
+      var breakDurationLabelEl = document.getElementById('breakDurationLabel');
+      var focusHintEl = document.getElementById('focusHint');
+      var breakHintEl = document.getElementById('breakHint');
+
+      var sampleDataBtnEl = document.getElementById('sampleDataBtn');
+      var resetFormBtnEl = document.getElementById('resetFormBtn');
+      var configErrorBoxEl = document.getElementById('configErrorBox');
+      var configInfoBoxEl = document.getElementById('configInfoBox');
+
+      var planSummaryBoxEl = document.getElementById('planSummaryBox');
+      var sumFocusValueEl = document.getElementById('sumFocusValue');
+      var sumBreakValueEl = document.getElementById('sumBreakValue');
+      var sumTotalValueEl = document.getElementById('sumTotalValue');
+      var planSummaryNoteEl = document.getElementById('planSummaryNote');
+
+      var taskFormEl = document.getElementById('taskForm');
+      var newTaskInputEl = document.getElementById('newTaskInput');
+      var taskErrorBoxEl = document.getElementById('taskErrorBox');
+      var taskListEl = document.getElementById('taskList');
+      var emptyTaskNoteEl = document.getElementById('emptyTaskNote');
+
+      var storageStatusTextEl = document.getElementById('storageStatusText');
+      var storageKeyTextEl = document.getElementById('storageKeyText');
+      var clearStorageBtnEl = document.getElementById('clearStorageBtn');
+
+      /* =====================================================================
+         4. TRẠNG THÁI ỨNG DỤNG
+         ===================================================================== */
+      var DEFAULT_CONFIG = {
+        topic: '',
+        unit: 'minutes',
+        focusValue: 25,
+        breakValue: 5,
+        targetCycles: 4
+      };
+
+      var state = {
+        topic: DEFAULT_CONFIG.topic,
+        unit: DEFAULT_CONFIG.unit,
+        focusValue: DEFAULT_CONFIG.focusValue,
+        breakValue: DEFAULT_CONFIG.breakValue,
+        targetCycles: DEFAULT_CONFIG.targetCycles,
+        focusDurationMs: 25 * 60 * 1000,
+        breakDurationMs: 5 * 60 * 1000,
+
+        phase: 'focus',          /* 'focus' | 'break' */
+        status: 'idle',          /* 'idle' | 'running' | 'paused' | 'invalid' */
+        currentCycle: 1,
+        completedFocusCount: 0,
+        remainingMs: 25 * 60 * 1000,
+        endTimeMs: null,
+        timerId: null,
+
+        tasks: [],
+        nextTaskId: 1
+      };
+
+      /* =====================================================================
+         5. TIỆN ÍCH DOM AN TOÀN & ĐỊNH DẠNG THỜI GIAN
+         ===================================================================== */
+      function clearChildren(el) {
+        while (el.firstChild) {
+          el.removeChild(el.firstChild);
+        }
+      }
+
+      function nowClockLabel() {
+        var d = new Date();
+        var hh = String(d.getHours()).padStart(2, '0');
+        var mm = String(d.getMinutes()).padStart(2, '0');
+        var ss = String(d.getSeconds()).padStart(2, '0');
+        return hh + ':' + mm + ':' + ss;
+      }
+
+      function formatCountdownMs(ms) {
+        var totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+        var minutes = Math.floor(totalSeconds / 60);
+        var seconds = totalSeconds % 60;
+        return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+      }
+
+      function formatDurationReadable(amount, unit) {
+        if (unit === 'seconds') {
+          if (amount >= 60) {
+            var m = Math.floor(amount / 60);
+            var s = amount % 60;
+            return s > 0 ? (amount + ' giây (' + m + 'p ' + s + 's)') : (amount + ' giây (' + m + ' phút)');
+          }
+          return amount + ' giây';
+        }
+        if (amount >= 60) {
+          var h = Math.floor(amount / 60);
+          var remM = amount % 60;
+          return remM > 0
+            ? (amount + ' phút (' + h + ' giờ ' + remM + ' phút)')
+            : (amount + ' phút (' + h + ' giờ)');
+        }
+        return amount + ' phút';
+      }
+
+      function appendLog(message) {
+        var li = document.createElement('li');
+        li.textContent = '[' + nowClockLabel() + '] ' + message;
+        if (phaseLogListEl.firstChild) {
+          phaseLogListEl.insertBefore(li, phaseLogListEl.firstChild);
+        } else {
+          phaseLogListEl.appendChild(li);
+        }
+        while (phaseLogListEl.childNodes.length > 40) {
+          phaseLogListEl.removeChild(phaseLogListEl.lastChild);
+        }
+      }
+
+      function showInfoMessage(msg) {
+        if (!msg) {
+          configInfoBoxEl.classList.add('hidden');
+          configInfoBoxEl.textContent = '';
+          return;
+        }
+        configInfoBoxEl.textContent = msg;
+        configInfoBoxEl.classList.remove('hidden');
+      }
+
+      /* =====================================================================
+         6. KIỂM TRA HỢP LỆ ĐẦU VÀO (BÁO LỖI RÕ & XÓA KẾT QUẢ TÍNH SAI)
+         ===================================================================== */
+      function validatePositiveInteger(rawValue, minVal, maxVal, fieldName, unitLabel) {
+        var trimmed = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+        if (trimmed === '') {
+          return { ok: false, error: fieldName + ' không được để trống (cần nhập số nguyên từ ' + minVal + ' đến ' + maxVal + ' ' + unitLabel + ').' };
+        }
+        if (/^[+-]?\d+[.,]\d+$/.test(trimmed)) {
+          return { ok: false, error: fieldName + ' phải là số nguyên dương, không chấp nhận số thập phân (' + trimmed + ').' };
+        }
+        if (!/^[+-]?\d+$/.test(trimmed)) {
+          return { ok: false, error: fieldName + ' chứa ký tự không hợp lệ ("' + trimmed + '"). Chỉ được nhập chữ số nguyên dương.' };
+        }
+        var parsed = Number(trimmed);
+        if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+          return { ok: false, error: fieldName + ' phải lớn hơn 0 (giá trị đã nhập: ' + trimmed + ').' };
+        }
+        if (parsed < minVal || parsed > maxVal) {
+          return { ok: false, error: fieldName + ' phải nằm trong khoảng từ ' + minVal + ' đến ' + maxVal + ' ' + unitLabel + ' (giá trị đã nhập: ' + parsed + ').' };
+        }
+        return { ok: true, value: parsed };
+      }
+
+      function updateUnitFieldLabels() {
+        var isSeconds = unitSelectEl.value === 'seconds';
+        if (isSeconds) {
+          focusDurationLabelEl.textContent = 'Thời gian tập trung (giây)';
+          breakDurationLabelEl.textContent = 'Thời gian nghỉ (giây)';
+          focusHintEl.textContent = 'Số nguyên từ 1 đến 3600 giây.';
+          breakHintEl.textContent = 'Số nguyên từ 1 đến 1800 giây.';
+        } else {
+          focusDurationLabelEl.textContent = 'Thời gian tập trung (phút)';
+          breakDurationLabelEl.textContent = 'Thời gian nghỉ (phút)';
+          focusHintEl.textContent = 'Số nguyên từ 1 đến 180 phút.';
+          breakHintEl.textContent = 'Số nguyên từ 1 đến 60 phút.';
+        }
+      }
+
+      function markFieldValidity(inputEl, isValid) {
+        if (isValid) {
+          inputEl.classList.remove('input-error');
+          inputEl.setAttribute('aria-invalid', 'false');
+        } else {
+          inputEl.classList.add('input-error');
+          inputEl.setAttribute('aria-invalid', 'true');
+        }
+      }
+
+      function validateConfigForm() {
+        var errors = [];
+        var firstInvalidEl = null;
+
+        var topicVal = sessionTopicInputEl.value.trim();
+        var topicValid = topicVal.length <= 120;
+        markFieldValidity(sessionTopicInputEl, topicValid);
+        if (!topicValid) {
+          errors.push('Nội dung học tập / công tác không được vượt quá 120 ký tự (hiện tại: ' + topicVal.length + ' ký tự).');
+          if (!firstInvalidEl) firstInvalidEl = sessionTopicInputEl;
+        }
+
+        var unitVal = unitSelectEl.value === 'seconds' ? 'seconds' : 'minutes';
+        var unitText = unitVal === 'seconds' ? 'giây' : 'phút';
+        var maxFocus = unitVal === 'seconds' ? 3600 : 180;
+        var maxBreak = unitVal === 'seconds' ? 1800 : 60;
+
+        var cyclesRes = validatePositiveInteger(cyclesInputEl.value, 1, 20, 'Số chu kỳ mục tiêu', 'chu kỳ');
+        markFieldValidity(cyclesInputEl, cyclesRes.ok);
+        if (!cyclesRes.ok) {
+          errors.push(cyclesRes.error);
+          if (!firstInvalidEl) firstInvalidEl = cyclesInputEl;
+        }
+
+        var focusRes = validatePositiveInteger(focusDurationInputEl.value, 1, maxFocus, 'Thời gian tập trung', unitText);
+        markFieldValidity(focusDurationInputEl, focusRes.ok);
+        if (!focusRes.ok) {
+          errors.push(focusRes.error);
+          if (!firstInvalidEl) firstInvalidEl = focusDurationInputEl;
+        }
+
+        var breakRes = validatePositiveInteger(breakDurationInputEl.value, 1, maxBreak, 'Thời gian nghỉ', unitText);
+        markFieldValidity(breakDurationInputEl, breakRes.ok);
+        if (!breakRes.ok) {
+          errors.push(breakRes.error);
+          if (!firstInvalidEl) firstInvalidEl = breakDurationInputEl;
+        }
+
+        return {
+          ok: errors.length === 0,
+          errors: errors,
+          firstInvalidEl: firstInvalidEl,
+          data: errors.length === 0 ? {
+            topic: topicVal,
+            unit: unitVal,
+            targetCycles: cyclesRes.value,
+            focusValue: focusRes.value,
+            breakValue: breakRes.value
+          } : null
+        };
+      }
+
+      function renderValidationErrors(errors) {
+        clearChildren(configErrorBoxEl);
+        if (!errors || errors.length === 0) {
+          configErrorBoxEl.classList.add('hidden');
+          return;
+        }
+        var titleStrong = document.createElement('strong');
+        titleStrong.textContent = 'Phát hiện dữ liệu đầu vào chưa hợp lệ:';
+        configErrorBoxEl.appendChild(titleStrong);
+
+        var ul = document.createElement('ul');
+        for (var i = 0; i < errors.length; i++) {
+          var li = document.createElement('li');
+          li.textContent = errors[i];
+          ul.appendChild(li);
+        }
+        configErrorBoxEl.appendChild(ul);
+        configErrorBoxEl.classList.remove('hidden');
+      }
+
+      function enterInvalidState(errors) {
+        stopTimerInterval();
+        state.status = 'invalid';
+        state.endTimeMs = null;
+        showInfoMessage('');
+        renderValidationErrors(errors);
+
+        /* Xóa toàn bộ kết quả tính toán để tuyệt đối không giữ kết quả tính sai */
+        planSummaryBoxEl.classList.add('is-cleared');
+        sumFocusValueEl.textContent = '--';
+        sumBreakValueEl.textContent = '--';
+        sumTotalValueEl.textContent = '--';
+        planSummaryNoteEl.textContent = 'Đã xóa kết quả tính toán do dữ liệu đầu vào không hợp lệ. Vui lòng sửa lỗi ở trên.';
+
+        renderTimerUI();
+      }
+
+      function updatePlanSummaryUI(cfg) {
+        planSummaryBoxEl.classList.remove('is-cleared');
+        var totalFocus = cfg.focusValue * cfg.targetCycles;
+        var totalBreak = cfg.breakValue * cfg.targetCycles;
+        var grandTotal = totalFocus + totalBreak;
+        var unitText = cfg.unit === 'seconds' ? 'giây' : 'phút';
+
+        sumFocusValueEl.textContent = formatDurationReadable(totalFocus, cfg.unit);
+        sumBreakValueEl.textContent = formatDurationReadable(totalBreak, cfg.unit);
+        sumTotalValueEl.textContent = formatDurationReadable(grandTotal, cfg.unit);
+        planSummaryNoteEl.textContent =
+          'Kế hoạch ' + cfg.targetCycles + ' chu kỳ (' + cfg.focusValue + ' ' + unitText +
+          ' tập trung + ' + cfg.breakValue + ' ' + unitText + ' nghỉ mỗi chu kỳ).';
+      }
+
+      function applyValidConfiguration(cfg, logReason, shouldPersist) {
+        stopTimerInterval();
+        renderValidationErrors([]);
+
+        var multiplier = cfg.unit === 'seconds' ? 1000 : 60 * 1000;
+        state.topic = cfg.topic;
+        state.unit = cfg.unit;
+        state.focusValue = cfg.focusValue;
+        state.breakValue = cfg.breakValue;
+        state.targetCycles = cfg.targetCycles;
+        state.focusDurationMs = cfg.focusValue * multiplier;
+        state.breakDurationMs = cfg.breakValue * multiplier;
+
+        state.phase = 'focus';
+        state.status = 'idle';
+        state.currentCycle = 1;
+        state.remainingMs = state.focusDurationMs;
+        state.endTimeMs = null;
+
+        updatePlanSummaryUI(cfg);
+        renderTimerUI();
+
+        if (logReason) {
+          appendLog(logReason);
+        }
+        if (shouldPersist !== false) {
+          persistState();
+        }
+      }
+
+      /* =====================================================================
+         7. BỘ ĐẾM THỜI GIAN CHÍNH XÁC & TỰ ĐỘNG CHUYỂN PHA
+         ===================================================================== */
+      function getNowMs() {
+        return (window.performance && typeof window.performance.now === 'function')
+          ? window.performance.now()
+          : Date.now();
+      }
+
+      function stopTimerInterval() {
+        if (state.timerId !== null) {
+          window.clearInterval(state.timerId);
+          state.timerId = null;
+        }
+      }
+
+      function currentPhaseTotalMs() {
+        return state.phase === 'focus' ? state.focusDurationMs : state.breakDurationMs;
+      }
+
+      function handlePhaseTransition(nowMs, isManualSkip) {
+        if (state.phase === 'focus') {
+          if (!isManualSkip) {
+            state.completedFocusCount += 1;
+            playGentleTone(true);
+          }
+          state.phase = 'break';
+          state.remainingMs = state.breakDurationMs;
+
+          var breakLabel = formatCountdownMs(state.breakDurationMs);
+          if (isManualSkip) {
+            appendLog('Chuyển thủ công sang pha Nghỉ (Chu kỳ ' + state.currentCycle + ' — ' + breakLabel + ').');
+          } else {
+            appendLog('Hoàn thành pha Tập trung (Chu kỳ ' + state.currentCycle + ') → Tự động chuyển sang pha Nghỉ (' + breakLabel + ').');
+          }
+
+          if (!isManualSkip && autoContinueToggleEl.checked) {
+            state.status = 'running';
+            state.endTimeMs = nowMs + state.breakDurationMs;
+          } else {
+            stopTimerInterval();
+            state.status = 'idle';
+            state.endTimeMs = null;
+          }
+        } else {
+          if (!isManualSkip) {
+            playGentleTone(false);
+          }
+          state.phase = 'focus';
+          state.currentCycle = (state.currentCycle < state.targetCycles)
+            ? (state.currentCycle + 1)
+            : 1;
+          state.remainingMs = state.focusDurationMs;
+
+          var focusLabel = formatCountdownMs(state.focusDurationMs);
+          if (isManualSkip) {
+            appendLog('Chuyển thủ công sang pha Tập trung (Chu kỳ ' + state.currentCycle + ' — ' + focusLabel + ').');
+          } else {
+            appendLog('Hoàn thành pha Nghỉ → Tự động chuyển sang pha Tập trung (Chu kỳ ' + state.currentCycle + ' — ' + focusLabel + ').');
+          }
+
+          if (!isManualSkip && autoContinueToggleEl.checked) {
+            state.status = 'running';
+            state.endTimeMs = nowMs + state.focusDurationMs;
+          } else {
+            stopTimerInterval();
+            state.status = 'idle';
+            state.endTimeMs = null;
+          }
+        }
+
+        persistState();
+        renderTimerUI();
+      }
+
+      function onTimerTick() {
+        if (state.status !== 'running' || state.endTimeMs === null) {
+          stopTimerInterval();
+          return;
+        }
+        var nowMs = getNowMs();
+        var remaining = state.endTimeMs - nowMs;
+
+        if (remaining <= 0) {
+          handlePhaseTransition(nowMs, false);
+          return;
+        }
+
+        state.remainingMs = remaining;
+        renderClockAndProgressOnly();
+      }
+
+      function startTimer(moveFocusForKeyboard) {
+        var check = validateConfigForm();
+        if (!check.ok) {
+          enterInvalidState(check.errors);
+          if (check.firstInvalidEl) check.firstInvalidEl.focus();
+          return;
+        }
+
+        if (state.status === 'running') return;
+
+        var wasPaused = (state.status === 'paused');
+        state.status = 'running';
+        state.endTimeMs = getNowMs() + state.remainingMs;
+
+        stopTimerInterval();
+        state.timerId = window.setInterval(onTimerTick, 25);
+
+        var phaseName = state.phase === 'focus' ? 'Tập trung' : 'Nghỉ';
+        if (wasPaused) {
+          appendLog('Tiếp tục pha ' + phaseName + ' từ mốc ' + formatCountdownMs(state.remainingMs) + '.');
+        } else {
+          appendLog('Bắt đầu pha ' + phaseName + ' (Chu kỳ ' + state.currentCycle + ' — ' + formatCountdownMs(state.remainingMs) + ').');
+        }
+
+        renderTimerUI();
+        if (moveFocusForKeyboard && !pauseBtnEl.disabled) {
+          pauseBtnEl.focus();
+        }
+      }
+
+      function pauseTimer(moveFocusForKeyboard) {
+        if (state.status !== 'running') return;
+
+        /* Hủy bộ đếm ngay lập tức và khóa cứng state.remainingMs hiện hành để không bao giờ tụt thời gian khi Pause */
+        stopTimerInterval();
+        state.endTimeMs = null;
+        state.status = 'paused';
+
+        var phaseName = state.phase === 'focus' ? 'Tập trung' : 'Nghỉ';
+        appendLog('Tạm dừng pha ' + phaseName + ' tại ' + formatCountdownMs(state.remainingMs) + ' (giữ nguyên thời gian còn lại).');
+
+        renderTimerUI();
+        if (moveFocusForKeyboard && !startBtnEl.disabled) {
+          startBtnEl.focus();
+        }
+      }
+
+      function resetTimer() {
+        var check = validateConfigForm();
+        if (!check.ok) {
+          enterInvalidState(check.errors);
+          if (check.firstInvalidEl) check.firstInvalidEl.focus();
+          return;
+        }
+
+        stopTimerInterval();
+        state.phase = 'focus';
+        state.status = 'idle';
+        state.currentCycle = 1;
+        state.remainingMs = state.focusDurationMs;
+        state.endTimeMs = null;
+
+        appendLog('Đặt lại đồng hồ về đầu pha Tập trung (' + formatCountdownMs(state.remainingMs) + ').');
+        renderTimerUI();
+      }
+
+      function skipToNextPhase() {
+        if (state.status === 'invalid') return;
+        handlePhaseTransition(getNowMs(), true);
+      }
+
+      /* =====================================================================
+         8. HIỂN THỊ GIAO DIỆN ĐỒNG HỒ & DANH SÁCH ĐẦU VIỆC
+         ===================================================================== */
+      function renderClockAndProgressOnly() {
+        if (state.status === 'invalid') {
+          clockDisplayEl.textContent = '--:--';
+          progressFillEl.style.width = '0%';
+          progressBarEl.setAttribute('aria-valuenow', '0');
+          return;
+        }
+
+        var formatted = formatCountdownMs(state.remainingMs);
+        if (clockDisplayEl.textContent !== formatted) {
+          clockDisplayEl.textContent = formatted;
+        }
+
+        var totalMs = currentPhaseTotalMs();
+        var elapsedRatio = totalMs > 0 ? Math.min(1, Math.max(0, (totalMs - state.remainingMs) / totalMs)) : 0;
+        var percent = Math.round(elapsedRatio * 100);
+        progressFillEl.style.width = (elapsedRatio * 100).toFixed(1) + '%';
+        progressBarEl.setAttribute('aria-valuenow', String(percent));
+      }
+
+      function renderTimerUI() {
+        bodyEl.setAttribute('data-phase', state.phase);
+
+        var isInvalid = (state.status === 'invalid');
+        if (isInvalid) {
+          timerPanelEl.classList.add('is-invalid');
+          phaseBadgeEl.textContent = 'Cấu hình không hợp lệ';
+          runStateBadgeEl.textContent = 'Cần sửa lỗi đầu vào';
+          activeModeBadgeEl.textContent = 'Đang chờ thông số hợp lệ';
+        } else {
+          timerPanelEl.classList.remove('is-invalid');
+          phaseBadgeEl.textContent = state.phase === 'focus' ? 'Pha: TẬP TRUNG' : 'Pha: NGHỈ NGƠI';
+
+          if (state.status === 'running') {
+            runStateBadgeEl.textContent = 'Đang chạy';
+          } else if (state.status === 'paused') {
+            runStateBadgeEl.textContent = 'Đang tạm dừng';
+          } else {
+            runStateBadgeEl.textContent = 'Sẵn sàng';
+          }
+
+          var unitShort = state.unit === 'seconds' ? 'giây' : 'phút';
+          var isTrial = (state.unit === 'seconds' && state.focusValue === 3 && state.breakValue === 2);
+          activeModeBadgeEl.textContent = isTrial
+            ? 'Chế độ thử nhanh: 3 giây / 2 giây'
+            : ('Cấu hình: ' + state.focusValue + ' ' + unitShort + ' tập trung / ' + state.breakValue + ' ' + unitShort + ' nghỉ');
+        }
+
+        currentTaskDisplayEl.textContent = state.topic
+          ? ('Nhiệm vụ: ' + state.topic)
+          : 'Nhiệm vụ: Chưa đặt tên nhiệm vụ cụ thể';
+
+        cycleDisplayEl.textContent = isInvalid
+          ? 'Chu kỳ hiện tại: -- / --'
+          : ('Chu kỳ hiện tại: ' + state.currentCycle + ' / ' + state.targetCycles);
+
+        completedDisplayEl.textContent = 'Phiên tập trung hoàn thành: ' + state.completedFocusCount;
+
+        /* Trạng thái nhãn và mở/khóa các nút điều khiển */
+        if (state.status === 'paused') {
+          startBtnEl.textContent = 'Tiếp tục (Start)';
+        } else {
+          startBtnEl.textContent = 'Bắt đầu (Start)';
+        }
+
+        startBtnEl.disabled = isInvalid || (state.status === 'running');
+        pauseBtnEl.disabled = isInvalid || (state.status !== 'running');
+        resetBtnEl.disabled = isInvalid;
+        skipPhaseBtnEl.disabled = isInvalid;
+
+        renderClockAndProgressOnly();
+      }
+
+      function renderTaskList() {
+        clearChildren(taskListEl);
+        if (state.tasks.length === 0) {
+          emptyTaskNoteEl.classList.remove('hidden');
+          return;
+        }
+        emptyTaskNoteEl.classList.add('hidden');
+
+        for (var i = 0; i < state.tasks.length; i++) {
+          (function (item) {
+            var li = document.createElement('li');
+            li.className = 'task-item';
+
+            var leftDiv = document.createElement('div');
+            leftDiv.className = 'task-item-left';
+
+            var checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.id = 'task_chk_' + item.id;
+            checkbox.checked = Boolean(item.done);
+            checkbox.setAttribute('aria-label', 'Đánh dấu hoàn thành: ' + item.title);
+
+            var labelSpan = document.createElement('label');
+            labelSpan.setAttribute('for', checkbox.id);
+            labelSpan.className = item.done ? 'task-text is-done' : 'task-text';
+            labelSpan.textContent = item.title;
+
+            checkbox.addEventListener('change', function () {
+              item.done = checkbox.checked;
+              renderTaskList();
+              persistState();
+            });
+
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-danger-outline btn-sm';
+            delBtn.textContent = 'Xóa';
+            delBtn.setAttribute('aria-label', 'Xóa đầu việc: ' + item.title);
+            delBtn.addEventListener('click', function () {
+              state.tasks = state.tasks.filter(function (t) { return t.id !== item.id; });
+              renderTaskList();
+              persistState();
+            });
+
+            leftDiv.appendChild(checkbox);
+            leftDiv.appendChild(labelSpan);
+            li.appendChild(leftDiv);
+            li.appendChild(delBtn);
+            taskListEl.appendChild(li);
+          })(state.tasks[i]);
+        }
+      }
+
+      function renderStorageStatus(customNotice) {
+        probeLocalStorage();
+        if (customNotice) {
+          storageStatusTextEl.textContent = customNotice;
+        } else if (isLocalStorageAvailable) {
+          storageStatusTextEl.textContent = 'Trạng thái lưu trữ: Đang hoạt động bình thường trên trình duyệt cục bộ.';
+        } else {
+          storageStatusTextEl.textContent = 'Trạng thái lưu trữ: Trình duyệt đang chặn localStorage — ứng dụng tự động dùng bộ nhớ tạm trong phiên.';
+        }
+        storageKeyTextEl.textContent = 'Khóa riêng của ứng dụng: ' + STORAGE_KEY;
+      }
+
+      /* =====================================================================
+         9. LƯU & KHÔI PHỤC DỮ LIỆU CỤC BỘ
+         ===================================================================== */
+      function persistState() {
+        if (state.status === 'invalid') return;
+        var payload = {
+          topic: state.topic,
+          unit: state.unit,
+          focusValue: state.focusValue,
+          breakValue: state.breakValue,
+          targetCycles: state.targetCycles,
+          completedFocusCount: state.completedFocusCount,
+          autoContinue: Boolean(autoContinueToggleEl.checked),
+          soundEnabled: Boolean(soundToggleEl.checked),
+          tasks: state.tasks
+        };
+        writeStoredData(payload);
+        renderStorageStatus();
+      }
+
+      function restoreFromStorage() {
+        var saved = readStoredData();
+        renderStorageStatus();
+        if (!saved) {
+          applyValidConfiguration(DEFAULT_CONFIG, 'Khởi tạo sẵn sàng với cấu hình mặc định (25 phút tập trung / 5 phút nghỉ).', false);
+          renderTaskList();
+          return;
+        }
+
+        var unitVal = saved.unit === 'seconds' ? 'seconds' : 'minutes';
+        unitSelectEl.value = unitVal;
+        updateUnitFieldLabels();
+
+        sessionTopicInputEl.value = typeof saved.topic === 'string' ? saved.topic.slice(0, 120) : '';
+        focusDurationInputEl.value = String(saved.focusValue || 25);
+        breakDurationInputEl.value = String(saved.breakValue || 5);
+        cyclesInputEl.value = String(saved.targetCycles || 4);
+
+        if (typeof saved.autoContinue === 'boolean') {
+          autoContinueToggleEl.checked = saved.autoContinue;
+        }
+        if (typeof saved.soundEnabled === 'boolean') {
+          soundToggleEl.checked = saved.soundEnabled;
+        }
+        if (typeof saved.completedFocusCount === 'number' && saved.completedFocusCount >= 0) {
+          state.completedFocusCount = Math.floor(saved.completedFocusCount);
+        }
+
+        if (Array.isArray(saved.tasks)) {
+          var cleanTasks = [];
+          var maxId = 0;
+          for (var i = 0; i < saved.tasks.length; i++) {
+            var t = saved.tasks[i];
+            if (t && typeof t.title === 'string' && t.title.trim().length > 0 && t.title.trim().length <= 120) {
+              maxId += 1;
+              cleanTasks.push({
+                id: maxId,
+                title: t.title.trim(),
+                done: Boolean(t.done)
+              });
+            }
+          }
+          state.tasks = cleanTasks;
+          state.nextTaskId = maxId + 1;
+        }
+
+        var check = validateConfigForm();
+        if (check.ok) {
+          applyValidConfiguration(check.data, 'Đã khôi phục cấu hình phiên gần nhất từ trình duyệt.', false);
+        } else {
+          sessionTopicInputEl.value = DEFAULT_CONFIG.topic;
+          unitSelectEl.value = DEFAULT_CONFIG.unit;
+          updateUnitFieldLabels();
+          focusDurationInputEl.value = String(DEFAULT_CONFIG.focusValue);
+          breakDurationInputEl.value = String(DEFAULT_CONFIG.breakValue);
+          cyclesInputEl.value = String(DEFAULT_CONFIG.targetCycles);
+          applyValidConfiguration(DEFAULT_CONFIG, 'Khởi tạo cấu hình mặc định (25 phút / 5 phút).', false);
+        }
+        renderTaskList();
+      }
+
+      /* =====================================================================
+         10. CHẾ ĐỘ CHỌN NHANH, DỮ LIỆU MẪU & LÀM LẠI
+         ===================================================================== */
+      function setFormAndApply(cfg, logText, infoText) {
+        sessionTopicInputEl.value = cfg.topic;
+        unitSelectEl.value = cfg.unit;
+        updateUnitFieldLabels();
+        focusDurationInputEl.value = String(cfg.focusValue);
+        breakDurationInputEl.value = String(cfg.breakValue);
+        cyclesInputEl.value = String(cfg.targetCycles);
+
+        var check = validateConfigForm();
+        if (check.ok) {
+          applyValidConfiguration(check.data, logText, true);
+          showInfoMessage(infoText || '');
+        }
+      }
+
+      function activateTrialMode() {
+        autoContinueToggleEl.checked = true;
+        var currentTopic = sessionTopicInputEl.value.trim();
+        if (currentTopic.length > 120 || currentTopic.length === 0) {
+          currentTopic = 'Kiểm thử chuyển pha tự động (3 giây tập trung → 2 giây nghỉ)';
+        }
+        setFormAndApply(
+          {
+            topic: currentTopic,
+            unit: 'seconds',
+            focusValue: 3,
+            breakValue: 2,
+            targetCycles: 2
+          },
+          'Đã bật Chế độ thử: Tập trung 3 giây → tự chuyển Nghỉ 2 giây. Bấm "Bắt đầu (Start)" để kiểm thử.',
+          'Đang ở chế độ thử nhanh (3 giây tập trung / 2 giây nghỉ, tự động chuyển pha).'
+        );
+      }
+
+      function loadSampleData() {
+        autoContinueToggleEl.checked = true;
+        state.tasks = [
+          { id: 1, title: 'Đọc và ghi chú các luận điểm cốt lõi trong tài liệu chuyên đề', done: true },
+          { id: 2, title: 'Tổng hợp bảng đối chiếu và lập dàn ý báo cáo học tập', done: false },
+          { id: 3, title: 'Tự kiểm tra câu hỏi ôn tập và rà soát danh mục tham khảo', done: false }
+        ];
+        state.nextTaskId = 4;
+        renderTaskList();
+        hideTaskError();
+
+        setFormAndApply(
+          {
+            topic: 'Nghiên cứu tài liệu và hoàn thiện đề cương chuyên môn',
+            unit: 'minutes',
+            focusValue: 25,
+            breakValue: 5,
+            targetCycles: 4
+          },
+          'Đã nạp bộ dữ liệu mẫu phục vụ học tập và công tác chuyên môn (25 phút / 5 phút, 4 chu kỳ).',
+          'Đã nạp dữ liệu mẫu thành công.'
+        );
+      }
+
+      function resetAllToCleanDefault() {
+        stopTimerInterval();
+        state.completedFocusCount = 0;
+        state.tasks = [];
+        state.nextTaskId = 1;
+        newTaskInputEl.value = '';
+        hideTaskError();
+        renderTaskList();
+
+        autoContinueToggleEl.checked = true;
+        clearChildren(phaseLogListEl);
+
+        setFormAndApply(
+          {
+            topic: '',
+            unit: 'minutes',
+            focusValue: 25,
+            breakValue: 5,
+            targetCycles: 4
+          },
+          'Đã làm lại toàn bộ biểu mẫu, danh sách đầu việc và đặt đồng hồ về mặc định (25:00).',
+          'Đã đặt lại toàn bộ cấu hình và phiên hiện tại về mặc định.'
+        );
+      }
+
+      /* =====================================================================
+         11. SỰ KIỆN TƯƠNG TÁC CHUỘT, CẢM ỨNG & BÀN PHÍM
+         ===================================================================== */
+      startBtnEl.addEventListener('click', function (e) {
+        /* e.detail === 0 nghĩa là kích hoạt bằng bàn phím (Enter / Space) */
+        startTimer(e.detail === 0);
+      });
+
+      pauseBtnEl.addEventListener('click', function (e) {
+        pauseTimer(e.detail === 0);
+      });
+
+      resetBtnEl.addEventListener('click', function () {
+        showInfoMessage('');
+        resetTimer();
+      });
+
+      skipPhaseBtnEl.addEventListener('click', function () {
+        showInfoMessage('');
+        skipToNextPhase();
+      });
+
+      preset25BtnEl.addEventListener('click', function () {
+        var topic = sessionTopicInputEl.value.trim().slice(0, 120);
+        setFormAndApply(
+          { topic: topic, unit: 'minutes', focusValue: 25, breakValue: 5, targetCycles: 4 },
+          'Đã chọn chế độ chuẩn: 25 phút tập trung / 5 phút nghỉ.',
+          'Đã áp dụng chế độ chuẩn 25 / 5 phút.'
+        );
+      });
+
+      preset50BtnEl.addEventListener('click', function () {
+        var topic = sessionTopicInputEl.value.trim().slice(0, 120);
+        setFormAndApply(
+          { topic: topic, unit: 'minutes', focusValue: 50, breakValue: 10, targetCycles: 3 },
+          'Đã chọn chế độ chuyên sâu: 50 phút tập trung / 10 phút nghỉ.',
+          'Đã áp dụng chế độ chuyên sâu 50 / 10 phút.'
+        );
+      });
+
+      presetTrialBtnEl.addEventListener('click', function () {
+        activateTrialMode();
+      });
+
+      /* Kiểm tra tức thời ngay khi người dùng thay đổi ô nhập để không bao giờ giữ kết quả tính sai */
+      function handleLiveConfigInput() {
+        updateUnitFieldLabels();
+        var check = validateConfigForm();
+        if (!check.ok) {
+          enterInvalidState(check.errors);
+        } else {
+          applyValidConfiguration(check.data, '', true);
+        }
+      }
+
+      unitSelectEl.addEventListener('change', handleLiveConfigInput);
+      focusDurationInputEl.addEventListener('input', handleLiveConfigInput);
+      breakDurationInputEl.addEventListener('input', handleLiveConfigInput);
+      cyclesInputEl.addEventListener('input', handleLiveConfigInput);
+      sessionTopicInputEl.addEventListener('input', handleLiveConfigInput);
+
+      configFormEl.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var check = validateConfigForm();
+        if (!check.ok) {
+          enterInvalidState(check.errors);
+          if (check.firstInvalidEl) check.firstInvalidEl.focus();
+          return;
+        }
+        var unitLabel = check.data.unit === 'seconds' ? 'giây' : 'phút';
+        applyValidConfiguration(
+          check.data,
+          'Đã áp dụng cấu hình: Tập trung ' + check.data.focusValue + ' ' + unitLabel +
+          ', Nghỉ ' + check.data.breakValue + ' ' + unitLabel +
+          ', Mục tiêu ' + check.data.targetCycles + ' chu kỳ.',
+          true
+        );
+        showInfoMessage('Đã áp dụng cấu hình thời gian thành công.');
+      });
+
+      sampleDataBtnEl.addEventListener('click', function () {
+        loadSampleData();
+      });
+
+      resetFormBtnEl.addEventListener('click', function () {
+        resetAllToCleanDefault();
+      });
+
+      autoContinueToggleEl.addEventListener('change', function () {
+        persistState();
+      });
+
+      soundToggleEl.addEventListener('change', function () {
+        persistState();
+      });
+
+      clearLogBtnEl.addEventListener('click', function () {
+        clearChildren(phaseLogListEl);
+        appendLog('Đã xóa nhật ký cũ.');
+      });
+
+      /* Thêm đầu việc mới với kiểm tra lỗi rõ ràng */
+      function showTaskError(msg) {
+        taskErrorBoxEl.textContent = msg;
+        taskErrorBoxEl.classList.remove('hidden');
+        newTaskInputEl.classList.add('input-error');
+        newTaskInputEl.setAttribute('aria-invalid', 'true');
+      }
+
+      function hideTaskError() {
+        taskErrorBoxEl.textContent = '';
+        taskErrorBoxEl.classList.add('hidden');
+        newTaskInputEl.classList.remove('input-error');
+        newTaskInputEl.setAttribute('aria-invalid', 'false');
+      }
+
+      newTaskInputEl.addEventListener('input', function () {
+        if (!taskErrorBoxEl.classList.contains('hidden')) {
+          hideTaskError();
+        }
+      });
+
+      taskFormEl.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var title = newTaskInputEl.value.trim();
+        if (title.length === 0) {
+          showTaskError('Vui lòng nhập nội dung đầu việc trước khi bấm "Thêm việc".');
+          newTaskInputEl.focus();
+          return;
+        }
+        if (title.length > 120) {
+          showTaskError('Tên đầu việc không được vượt quá 120 ký tự (hiện tại: ' + title.length + ' ký tự).');
+          newTaskInputEl.focus();
+          return;
+        }
+        if (state.tasks.length >= 30) {
+          showTaskError('Danh sách tối đa 30 đầu việc trong một phiên. Vui lòng xóa bớt mục đã xong.');
+          return;
+        }
+
+        hideTaskError();
+        state.tasks.push({
+          id: state.nextTaskId++,
+          title: title,
+          done: false
+        });
+        newTaskInputEl.value = '';
+        renderTaskList();
+        persistState();
+      });
+
+      /* Xóa riêng dữ liệu localStorage của ứng dụng này */
+      clearStorageBtnEl.addEventListener('click', function () {
+        var removedFromBrowser = removeStoredDataOnlyForApp();
+        renderStorageStatus(
+          removedFromBrowser
+            ? 'Đã xóa dữ liệu lưu cục bộ riêng của ứng dụng Pomodoro Timer trên trình duyệt.'
+            : 'Đã xóa dữ liệu tạm trong phiên (localStorage hiện đang bị trình duyệt hạn chế).'
+        );
+        appendLog('Đã xóa dữ liệu lưu trữ cục bộ của riêng ứng dụng.');
+        showInfoMessage('Đã xóa dữ liệu lưu trữ của ứng dụng.');
+      });
+
+      /* Phím tắt toàn trang không xung đột với ô nhập và nút bấm */
+      document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        var active = document.activeElement;
+        if (active) {
+          var tag = active.tagName;
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || active.isContentEditable) {
+            return;
+          }
+        }
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.status === 'running') {
+            pauseTimer(false);
+          } else if (state.status !== 'invalid') {
+            startTimer(false);
+          }
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          resetTimer();
+        } else if (e.key === 't' || e.key === 'T') {
+          e.preventDefault();
+          activateTrialMode();
+        }
+      });
+
+      /* Khởi động ứng dụng */
+      restoreFromStorage();
+    })();
+  </script>
+</body>
+</html>
